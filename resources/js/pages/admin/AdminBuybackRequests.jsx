@@ -1,0 +1,148 @@
+import { useEffect, useState } from 'react';
+import api from '../../api';
+
+const statusLabels = {
+    pending: { text: 'În așteptare', color: 'bg-yellow-100 text-yellow-700' },
+    accepted: { text: 'Acceptată', color: 'bg-green-100 text-green-700' },
+    rejected: { text: 'Respinsă', color: 'bg-red-100 text-red-700' },
+    completed: { text: 'Finalizată', color: 'bg-blue-100 text-blue-700' },
+};
+
+export default function AdminBuybackRequests() {
+    const [requests, setRequests] = useState([]);
+    const [filterStatus, setFilterStatus] = useState('');
+    const [expandedId, setExpandedId] = useState(null);
+    const [updateForm, setUpdateForm] = useState({ status: '', admin_notes: '' });
+
+    const load = () => {
+        const params = filterStatus ? `?status=${filterStatus}` : '';
+        api.get(`/admin/buyback-requests${params}`).then((res) => setRequests(res.data.data));
+    };
+
+    useEffect(() => { load(); }, [filterStatus]);
+
+    const handleExpand = (req) => {
+        if (expandedId === req.id) {
+            setExpandedId(null);
+        } else {
+            setExpandedId(req.id);
+            setUpdateForm({ status: req.status, admin_notes: req.admin_notes || '' });
+        }
+    };
+
+    const handleUpdate = async (id) => {
+        await api.put(`/admin/buyback-requests/${id}`, updateForm);
+        setExpandedId(null);
+        load();
+    };
+
+    return (
+        <div>
+            <h1 className="text-2xl font-bold mb-4">Cereri Buyback</h1>
+
+            {/* Filtru status */}
+            <div className="mb-4 flex gap-2">
+                {[
+                    { value: '', label: 'Toate' },
+                    { value: 'pending', label: 'În așteptare' },
+                    { value: 'accepted', label: 'Acceptate' },
+                    { value: 'rejected', label: 'Respinse' },
+                    { value: 'completed', label: 'Finalizate' },
+                ].map((f) => (
+                    <button
+                        key={f.value}
+                        onClick={() => setFilterStatus(f.value)}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium ${
+                            filterStatus === f.value ? 'bg-blue-600 text-white' : 'bg-white border hover:bg-gray-50'
+                        }`}
+                    >
+                        {f.label}
+                    </button>
+                ))}
+            </div>
+
+            {requests.length === 0 ? (
+                <div className="bg-white rounded-xl shadow-sm p-8 text-center text-gray-500">Nicio cerere găsită.</div>
+            ) : (
+                <div className="space-y-3">
+                    {requests.map((req) => {
+                        const status = statusLabels[req.status] || statusLabels.pending;
+                        return (
+                            <div key={req.id} className="bg-white rounded-xl shadow-sm">
+                                <div className="p-4 cursor-pointer hover:bg-gray-50" onClick={() => handleExpand(req)}>
+                                    <div className="flex justify-between items-center">
+                                        <div>
+                                            <span className="font-semibold">{req.padel_racket?.brand?.name} {req.padel_racket?.model}</span>
+                                            <span className="text-gray-500 text-sm ml-3">de la {req.user?.name} ({req.user?.email})</span>
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                            <span className="font-bold text-blue-600">{req.offered_price} RON</span>
+                                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${status.color}`}>{status.text}</span>
+                                            <span className="text-gray-400">{expandedId === req.id ? '▲' : '▼'}</span>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-gray-400 mt-1">#{req.id} &middot; {new Date(req.created_at).toLocaleString('ro-RO')}</p>
+                                </div>
+
+                                {expandedId === req.id && (
+                                    <div className="px-4 pb-4 border-t">
+                                        {/* Răspunsuri utilizator */}
+                                        {req.selected_options && req.selected_options.length > 0 && (
+                                            <div className="mt-3 mb-4">
+                                                <p className="text-sm font-medium text-gray-700 mb-2">Răspunsurile utilizatorului:</p>
+                                                <div className="space-y-1">
+                                                    {req.selected_options.map((opt) => (
+                                                        <div key={opt.id} className="flex justify-between text-sm bg-gray-50 p-2 rounded">
+                                                            <span>{opt.criterion?.name}: <strong>{opt.label}</strong></span>
+                                                            <span className="text-red-500">
+                                                                {Number(opt.price_modifier_value) !== 0 && (
+                                                                    opt.price_modifier_type === 'percentage'
+                                                                        ? `${opt.price_modifier_value}%`
+                                                                        : `${opt.price_modifier_value} RON`
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Formular update */}
+                                        <div className="bg-orange-50 rounded-lg p-4 space-y-3">
+                                            <h4 className="font-semibold text-sm">Actualizează cererea</h4>
+                                            <div className="flex gap-3">
+                                                <select
+                                                    value={updateForm.status}
+                                                    onChange={(e) => setUpdateForm({ ...updateForm, status: e.target.value })}
+                                                    className="border rounded-lg px-3 py-2 text-sm"
+                                                >
+                                                    <option value="pending">În așteptare</option>
+                                                    <option value="accepted">Acceptată</option>
+                                                    <option value="rejected">Respinsă</option>
+                                                    <option value="completed">Finalizată</option>
+                                                </select>
+                                                <input
+                                                    type="text"
+                                                    placeholder="Note admin (opțional)"
+                                                    value={updateForm.admin_notes}
+                                                    onChange={(e) => setUpdateForm({ ...updateForm, admin_notes: e.target.value })}
+                                                    className="border rounded-lg px-3 py-2 text-sm flex-grow"
+                                                />
+                                                <button
+                                                    onClick={() => handleUpdate(req.id)}
+                                                    className="bg-orange-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-orange-700"
+                                                >
+                                                    Salvează
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+}
