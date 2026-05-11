@@ -13,39 +13,110 @@ class ProductController extends Controller
     // Public: listare produse cu filtre
     public function index(Request $request)
     {
-        $query = Product::with(['category', 'brand'])->active();
+        $query = Product::with(['category', 'brand'])->withReviewStats()->active();
 
-        if ($request->has('type')) {
+        // ===== Filtre simple (single value) =====
+        if ($request->filled('type')) {
             $query->where('type', $request->type);
         }
 
-        if ($request->has('category_id')) {
+        if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
         }
 
-        if ($request->has('brand_id')) {
+        if ($request->filled('brand_id')) {
             $query->where('brand_id', $request->brand_id);
         }
 
-        if ($request->has('search')) {
-            $query->where('name', 'ilike', '%' . $request->search . '%');
+        if ($request->filled('search')) {
+            $search = '%' . $request->search . '%';
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'ilike', $search)
+                  ->orWhere('description', 'ilike', $search);
+            });
         }
 
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortDir = $request->get('sort_dir', 'desc');
-        $allowedSorts = ['name', 'price', 'created_at'];
+        // ===== Filtre specificatii tehnice (multi-select via whereIn) =====
+        // Acceptam atat array (shapes[]=round&shapes[]=teardrop) cat si CSV (shapes=round,teardrop)
+        $specFilters = [
+            'shape' => 'shapes',
+            'balance' => 'balances',
+            'core_hardness' => 'core_hardnesses',
+            'playing_style' => 'playing_styles',
+            'playing_level' => 'playing_levels',
+        ];
 
-        if (in_array($sortBy, $allowedSorts)) {
-            $query->orderBy($sortBy, $sortDir === 'asc' ? 'asc' : 'desc');
+        foreach ($specFilters as $column => $param) {
+            $values = $this->normalizeArrayParam($request->input($param));
+            if (!empty($values)) {
+                $query->whereIn($column, $values);
+            }
+        }
+
+        // ===== Filtru pret range =====
+        if ($request->filled('price_min')) {
+            $query->where('price', '>=', (float) $request->price_min);
+        }
+        if ($request->filled('price_max')) {
+            $query->where('price', '<=', (float) $request->price_max);
+        }
+
+        // ===== Filtru rating minim =====
+        // Folosim whereRaw cu subquery - mai simplu decat HAVING (care nu merge pe columns
+        // din withAvg, pentru ca acelea sunt subqueries, nu aggregate function results)
+        if ($request->filled('min_rating')) {
+            $minRating = max(1, min(5, (int) $request->min_rating));
+            $query->whereRaw(
+                '(SELECT COALESCE(AVG(rating), 0) FROM reviews WHERE reviews.product_id = products.id AND reviews.is_approved = true) >= ?',
+                [$minRating]
+            );
+        }
+
+        // ===== Sortare extinsa =====
+        $sortBy = $request->get('sort_by', 'created_at');
+        $sortDir = strtolower($request->get('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        switch ($sortBy) {
+            case 'price':
+                $query->orderBy('price', $sortDir);
+                break;
+            case 'name':
+                $query->orderBy('name', $sortDir);
+                break;
+            case 'rating':
+                $query->orderByRaw('reviews_avg_rating IS NULL, reviews_avg_rating DESC');
+                break;
+            case 'popular':
+                $query->orderByDesc('reviews_count');
+                break;
+            case 'created_at':
+            default:
+                $query->orderBy('created_at', $sortDir);
+                break;
         }
 
         return response()->json($query->paginate($request->get('per_page', 12)));
     }
 
+    /**
+     * Normalizeaza parametri de filtrare care pot veni ca array sau ca CSV.
+     * shapes[]=round&shapes[]=teardrop  -> ['round', 'teardrop']
+     * shapes=round,teardrop              -> ['round', 'teardrop']
+     */
+    private function normalizeArrayParam($value): array
+    {
+        if (empty($value)) return [];
+        if (is_array($value)) return array_filter($value);
+        return array_filter(array_map('trim', explode(',', $value)));
+    }
+
     // Public: detaliu produs
     public function show($slug)
     {
-        $product = Product::with(['category', 'brand'])->where('slug', $slug)->firstOrFail();
+        $product = Product::with(['category', 'brand'])
+            ->withReviewStats()
+            ->where('slug', $slug)
+            ->firstOrFail();
 
         return response()->json($product);
     }

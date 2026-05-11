@@ -1,11 +1,42 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import api from '../api';
+import { useCart } from '../context/CartContext';
+import StarRating from '../components/StarRating';
+import ReviewSection from '../components/ReviewSection';
+import CompareToggleButton from '../components/CompareToggleButton';
+import WishlistButton from '../components/WishlistButton';
 
 export default function ProductDetail() {
     const { slug } = useParams();
+    const navigate = useNavigate();
+    const { addToCart } = useCart();
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [quantity, setQuantity] = useState(1);
+    const [addedFeedback, setAddedFeedback] = useState(false);
+
+    const handleAddToCart = () => {
+        if (!product || product.stock === 0) return;
+        const success = addToCart(product, quantity);
+        if (success) {
+            setAddedFeedback(true);
+            setTimeout(() => setAddedFeedback(false), 2000);
+        } else {
+            toast.error(`Stoc insuficient. Disponibil: ${product.stock} buc.`);
+        }
+    };
+
+    const handleBuyNow = () => {
+        if (!product || product.stock === 0) return;
+        const success = addToCart(product, quantity);
+        if (success) {
+            navigate('/cart');
+        } else {
+            toast.error(`Stoc insuficient. Disponibil: ${product.stock} buc.`);
+        }
+    };
 
     useEffect(() => {
         api.get(`/products/${slug}`)
@@ -94,9 +125,21 @@ export default function ProductDetail() {
                                 {product.brand?.name} · {product.category?.name}
                             </p>
 
-                            <h1 className="font-['Oswald'] text-3xl font-bold text-[#1a2332] uppercase mb-5">
+                            <h1 className="font-['Oswald'] text-3xl font-bold text-[#1a2332] uppercase mb-3">
                                 {product.name}
                             </h1>
+
+                            {/* Rating sumar - link catre sectiunea de recenzii */}
+                            <div className="mb-5">
+                                <a href="#reviews" className="inline-flex items-center gap-2 hover:opacity-80 transition">
+                                    <StarRating
+                                        value={parseFloat(product.reviews_avg_rating) || 0}
+                                        size="sm"
+                                        showValue={product.reviews_count > 0}
+                                        showCount={product.reviews_count || 0}
+                                    />
+                                </a>
+                            </div>
 
                             <div className="flex items-baseline gap-3 mb-6 pb-6 border-b border-gray-100">
                                 <span className="font-['Oswald'] text-4xl font-bold text-[#1a2332]">
@@ -182,12 +225,73 @@ export default function ProductDetail() {
                                 </div>
                             )}
 
-                            <button
-                                disabled={product.stock === 0}
-                                className="w-full bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white py-4 rounded-xl font-semibold text-sm uppercase tracking-wider transition-all shadow-lg shadow-green-500/25 hover:shadow-green-500/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none disabled:from-gray-400 disabled:to-gray-500"
-                            >
-                                {product.stock > 0 ? 'Contacteaza-ne pentru achizitie' : 'Indisponibil momentan'}
-                            </button>
+                            {/* Quantity selector + Add to Cart + Buy Now */}
+                            {product.stock > 0 ? (
+                                <div className="space-y-3">
+                                    {/* Selector cantitate */}
+                                    <div className="flex items-center gap-3">
+                                        <span className="text-sm font-medium text-gray-700">Cantitate:</span>
+                                        <div className="flex items-center bg-gray-50 border border-gray-200 rounded-xl overflow-hidden">
+                                            <button
+                                                onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                                                disabled={quantity <= 1}
+                                                className="w-10 h-10 flex items-center justify-center text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                                            >
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 12H4" /></svg>
+                                            </button>
+                                            <span className="w-12 text-center font-semibold text-gray-800">{quantity}</span>
+                                            <button
+                                                onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
+                                                disabled={quantity >= product.stock}
+                                                className="w-10 h-10 flex items-center justify-center text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                                            >
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" /></svg>
+                                            </button>
+                                        </div>
+                                        <span className="text-xs text-gray-400">Max {product.stock}</span>
+                                    </div>
+
+                                    {/* Butoane CTA */}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <button
+                                            onClick={handleAddToCart}
+                                            className={`relative py-4 rounded-xl font-semibold text-sm uppercase tracking-wider transition-all border-2 overflow-hidden ${
+                                                addedFeedback
+                                                    ? 'bg-green-500 border-green-500 text-white'
+                                                    : 'border-green-500 text-green-600 hover:bg-green-50'
+                                            }`}
+                                        >
+                                            {addedFeedback ? (
+                                                <span className="flex items-center justify-center gap-2">
+                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                                                    Adaugat
+                                                </span>
+                                            ) : (
+                                                'Adauga in cos'
+                                            )}
+                                        </button>
+                                        <button
+                                            onClick={handleBuyNow}
+                                            className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white py-4 rounded-xl font-semibold text-sm uppercase tracking-wider transition-all shadow-lg shadow-green-500/25 hover:shadow-green-500/40"
+                                        >
+                                            Cumpara acum
+                                        </button>
+                                    </div>
+
+                                    {/* Wishlist + Compare side by side */}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <WishlistButton productId={product.id} variant="full" />
+                                        <CompareToggleButton product={product} variant="full" />
+                                    </div>
+                                </div>
+                            ) : (
+                                <button
+                                    disabled
+                                    className="w-full bg-gray-200 text-gray-500 py-4 rounded-xl font-semibold text-sm uppercase tracking-wider cursor-not-allowed"
+                                >
+                                    Indisponibil momentan
+                                </button>
+                            )}
 
                             {/* Trust badges */}
                             <div className="grid grid-cols-3 gap-3 mt-6">
@@ -206,6 +310,16 @@ export default function ProductDetail() {
                             </div>
                         </div>
                     </div>
+                </div>
+
+                {/* ===== Sectiunea de recenzii ===== */}
+                <div id="reviews" className="mt-10 scroll-mt-20">
+                    <div className="flex items-center gap-2 mb-5">
+                        <h2 className="font-['Oswald'] text-2xl font-bold uppercase tracking-wide">
+                            Recenziile <span className="text-gradient">clientilor</span>
+                        </h2>
+                    </div>
+                    <ReviewSection productId={product.id} />
                 </div>
             </div>
         </div>

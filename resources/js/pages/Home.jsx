@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import api from '../api';
+import StarRating from '../components/StarRating';
+import CompareToggleButton from '../components/CompareToggleButton';
+import WishlistButton from '../components/WishlistButton';
 
 export default function Home() {
     const [featuredProducts, setFeaturedProducts] = useState([]);
@@ -309,6 +312,11 @@ function ProductGrid({ products }) {
                                 </span>
                             )}
                         </div>
+                        {/* Wishlist + Compare toggles - stacked vertical */}
+                        <div className="absolute top-3 right-3 flex flex-col gap-2">
+                            <WishlistButton productId={product.id} />
+                            <CompareToggleButton product={product} />
+                        </div>
                         {product.stock <= 3 && product.stock > 0 && (
                             <div className="absolute bottom-3 right-3">
                                 <span className="bg-red-500/90 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-1 rounded-lg shadow-sm">
@@ -326,6 +334,20 @@ function ProductGrid({ products }) {
                         <h3 className="font-medium text-gray-800 group-hover:text-green-600 transition line-clamp-2 text-sm leading-snug">
                             {product.name}
                         </h3>
+                        {/* Rating stars */}
+                        {product.reviews_count > 0 ? (
+                            <div className="mt-2">
+                                <StarRating
+                                    value={parseFloat(product.reviews_avg_rating) || 0}
+                                    size="xs"
+                                    showCount={product.reviews_count}
+                                />
+                            </div>
+                        ) : (
+                            <div className="mt-2">
+                                <StarRating value={0} size="xs" showCount={0} />
+                            </div>
+                        )}
                         <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-100">
                             <span className="font-['Oswald'] text-xl font-bold text-[#1a2332]">
                                 {product.price} <span className="text-xs font-medium text-gray-400">RON</span>

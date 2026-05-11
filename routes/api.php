@@ -4,10 +4,14 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BrandController;
 use App\Http\Controllers\Api\BuybackController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\EvaluationController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PadelRacketController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\RacketAdvisorController;
+use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\WishlistController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,6 +23,10 @@ use Illuminate\Support\Facades\Route;
 // Autentificare
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+
+// Reset parola (public)
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
 // Produse (magazin)
 Route::get('/products', [ProductController::class, 'index']);
@@ -44,6 +52,9 @@ Route::post('/buyback/calculate-price', [BuybackController::class, 'calculatePri
 Route::get('/advisor/filter-options', [RacketAdvisorController::class, 'getFilterOptions']);
 Route::post('/advisor/recommend', [RacketAdvisorController::class, 'recommend']);
 
+// Recenzii produse (lista publica)
+Route::get('/products/{product}/reviews', [ReviewController::class, 'index']);
+
 /*
 |--------------------------------------------------------------------------
 | Rute Autentificate (necesită token Sanctum)
@@ -54,10 +65,35 @@ Route::middleware('auth:sanctum')->group(function () {
     // Profil utilizator
     Route::get('/user', [AuthController::class, 'user']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::put('/profile', [AuthController::class, 'updateProfile']);
+    Route::put('/profile/password', [AuthController::class, 'changePassword']);
+    Route::get('/profile/stats', [AuthController::class, 'profileStats']);
 
     // Buyback - submit cerere și vizualizare cereri proprii
     Route::post('/buyback/requests', [BuybackController::class, 'store']);
     Route::get('/buyback/my-requests', [BuybackController::class, 'myRequests']);
+
+    // Comenzi - plasare, vizualizare proprii
+    Route::post('/orders', [OrderController::class, 'store']);
+    Route::get('/orders/my', [OrderController::class, 'myOrders']);
+    Route::get('/orders/{order}', [OrderController::class, 'show']);
+    Route::get('/orders/{order}/invoice', [OrderController::class, 'downloadInvoice']);
+
+    // Buyback - export PDF chitanta cerere proprie
+    Route::get('/buyback/requests/{buybackRequest}/receipt', [BuybackController::class, 'downloadReceipt']);
+
+    // Recenzii - creare, editare, stergere recenzia proprie
+    Route::post('/products/{product}/reviews', [ReviewController::class, 'store']);
+    Route::get('/products/{product}/my-review', [ReviewController::class, 'myReviewForProduct']);
+    Route::put('/reviews/{review}', [ReviewController::class, 'update']);
+    Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
+
+    // Wishlist
+    Route::get('/wishlist', [WishlistController::class, 'index']);
+    Route::get('/wishlist/ids', [WishlistController::class, 'ids']);
+    Route::post('/wishlist/{product}', [WishlistController::class, 'store']);
+    Route::delete('/wishlist/{product}', [WishlistController::class, 'destroy']);
+    Route::post('/wishlist/{product}/toggle', [WishlistController::class, 'toggle']);
 });
 
 /*
@@ -67,6 +103,9 @@ Route::middleware('auth:sanctum')->group(function () {
 */
 
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    // Dashboard
+    Route::get('/dashboard-stats', [DashboardController::class, 'stats']);
+
     // Produse
     Route::get('/products', [ProductController::class, 'adminIndex']);
     Route::post('/products', [ProductController::class, 'store']);
@@ -104,4 +143,18 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::get('/buyback-requests', [BuybackController::class, 'adminIndex']);
     Route::get('/buyback-requests/{buybackRequest}', [BuybackController::class, 'adminShow']);
     Route::put('/buyback-requests/{buybackRequest}', [BuybackController::class, 'adminUpdate']);
+
+    // Comenzi
+    Route::get('/orders', [OrderController::class, 'adminIndex']);
+    Route::get('/orders/{order}', [OrderController::class, 'adminShow']);
+    Route::put('/orders/{order}', [OrderController::class, 'adminUpdate']);
+    Route::get('/orders/{order}/invoice', [OrderController::class, 'downloadInvoice']);
+
+    // Buyback - export PDF (admin)
+    Route::get('/buyback-requests/{buybackRequest}/receipt', [BuybackController::class, 'downloadReceipt']);
+
+    // Recenzii (moderare)
+    Route::get('/reviews', [ReviewController::class, 'adminIndex']);
+    Route::put('/reviews/{review}', [ReviewController::class, 'adminUpdate']);
+    Route::delete('/reviews/{review}', [ReviewController::class, 'adminDestroy']);
 });

@@ -1,9 +1,13 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import { useState, useRef, useEffect } from 'react';
 
 export default function Navbar() {
     const { user, logout } = useAuth();
+    const { itemCount } = useCart();
+    const { count: wishlistCount } = useWishlist();
     const navigate = useNavigate();
     const location = useLocation();
     const [menuOpen, setMenuOpen] = useState(false);
@@ -134,8 +138,42 @@ export default function Navbar() {
                             ))}
                         </div>
 
-                        {/* Right side - auth */}
+                        {/* Right side - wishlist + cart + auth */}
                         <div className="hidden md:flex items-center gap-2 ml-4">
+                            {/* Wishlist icon - doar daca user e logat */}
+                            {user && (
+                                <Link
+                                    to="/wishlist"
+                                    className="relative text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/5 transition group"
+                                    title="Wishlist"
+                                >
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                                    </svg>
+                                    {wishlistCount > 0 && (
+                                        <span className="absolute -top-0.5 -right-0.5 bg-gradient-to-br from-pink-500 to-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shadow-lg shadow-pink-500/40 ring-2 ring-[#1a2332]">
+                                            {wishlistCount > 99 ? '99+' : wishlistCount}
+                                        </span>
+                                    )}
+                                </Link>
+                            )}
+
+                            {/* Cart icon cu badge */}
+                            <Link
+                                to="/cart"
+                                className="relative text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/5 transition group"
+                                title="Cosul meu"
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                                </svg>
+                                {itemCount > 0 && (
+                                    <span className="absolute -top-0.5 -right-0.5 bg-gradient-to-br from-orange-500 to-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 shadow-lg shadow-orange-500/40 ring-2 ring-[#1a2332]">
+                                        {itemCount > 99 ? '99+' : itemCount}
+                                    </span>
+                                )}
+                            </Link>
+
                             {user ? (
                                 <div className="relative" ref={userDropdownRef}>
                                     <button
@@ -159,9 +197,21 @@ export default function Navbar() {
                                                 <p className="text-white text-sm font-medium">{user.name}</p>
                                                 <p className="text-gray-500 text-xs">{user.email}</p>
                                             </div>
+                                            <Link to="/profile" className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                                                Profilul meu
+                                            </Link>
+                                            <Link to="/wishlist" className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+                                                Wishlist {wishlistCount > 0 && <span className="ml-auto text-[10px] bg-pink-500 text-white px-1.5 py-0.5 rounded">{wishlistCount}</span>}
+                                            </Link>
+                                            <Link to="/my-orders" className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">
+                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
+                                                Comenzile mele
+                                            </Link>
                                             <Link to="/my-requests" className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">
                                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-                                                Cererile mele
+                                                Cereri buyback
                                             </Link>
                                             {user.role === 'admin' && (
                                                 <Link to="/admin" className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-orange-400 hover:text-orange-300 hover:bg-white/5 transition">
@@ -236,11 +286,30 @@ export default function Navbar() {
                                         </Link>
                                     ))}
 
+                                    {/* Cart link - mobile */}
+                                    <Link to="/cart" className="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition">
+                                        <span className="flex items-center gap-2">
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                                            Cosul meu
+                                        </span>
+                                        {itemCount > 0 && (
+                                            <span className="bg-gradient-to-br from-orange-500 to-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                                                {itemCount}
+                                            </span>
+                                        )}
+                                    </Link>
+
                                     <div className="border-t border-white/5 mt-2 pt-2">
                                         {user ? (
                                             <>
                                                 <div className="px-4 py-2 text-gray-500 text-xs">{user.name}</div>
-                                                <Link to="/my-requests" className="block px-4 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">Cererile mele</Link>
+                                                <Link to="/profile" className="block px-4 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">Profilul meu</Link>
+                                                <Link to="/wishlist" className="flex items-center justify-between px-4 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">
+                                                    <span>Wishlist</span>
+                                                    {wishlistCount > 0 && <span className="text-[10px] bg-pink-500 text-white px-1.5 py-0.5 rounded">{wishlistCount}</span>}
+                                                </Link>
+                                                <Link to="/my-orders" className="block px-4 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">Comenzile mele</Link>
+                                                <Link to="/my-requests" className="block px-4 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 transition">Cereri buyback</Link>
                                                 {user.role === 'admin' && (
                                                     <Link to="/admin" className="block px-4 py-2.5 text-sm text-orange-400 hover:bg-white/5 transition">Panou Admin</Link>
                                                 )}

@@ -35,4 +35,19 @@ class User extends Authenticatable
     {
         return $this->hasMany(BuybackRequest::class);
     }
+
+    public function wishlists()
+    {
+        return $this->hasMany(Wishlist::class);
+    }
+
+    /**
+     * Many-to-many catre produse via tabelul wishlists.
+     * Folosit pentru a obtine direct produsele din wishlist:
+     *   $user->wishlistProducts // Collection<Product>
+     */
+    public function wishlistProducts()
+    {
+        return $this->belongsToMany(Product::class, 'wishlists')->withTimestamps();
+    }
 }

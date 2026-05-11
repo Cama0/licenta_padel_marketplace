@@ -63,6 +63,21 @@ class Product extends Model
         return $this->belongsTo(Brand::class);
     }
 
+    public function reviews()
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    /**
+     * Scope: include media rating si numarul total de recenzii aprobate
+     */
+    public function scopeWithReviewStats($query)
+    {
+        return $query
+            ->withAvg(['reviews as reviews_avg_rating' => fn($q) => $q->where('is_approved', true)], 'rating')
+            ->withCount(['reviews as reviews_count' => fn($q) => $q->where('is_approved', true)]);
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', true);

@@ -105,120 +105,166 @@ class RacketAdvisorController extends Controller
 
         // Calculăm scorul de potrivire pentru fiecare produs
         $scoredProducts = $products->map(function ($product) use ($request) {
-            $score = 0;
-            $maxScore = 0;
-            $matchDetails = [];
-
-            // 1. Stil de joc (pondere: 30 puncte)
-            if ($request->playing_style) {
-                $maxScore += 30;
-                if ($product->playing_style === $request->playing_style) {
-                    $score += 30;
-                    $matchDetails[] = ['criterion' => 'Stil de joc', 'match' => 'perfect', 'points' => 30];
-                } elseif ($product->playing_style === 'allround') {
-                    // Allround e parțial compatibil cu orice stil
-                    $score += 15;
-                    $matchDetails[] = ['criterion' => 'Stil de joc', 'match' => 'partial', 'points' => 15];
-                } elseif ($request->playing_style === 'allround') {
-                    $score += 15;
-                    $matchDetails[] = ['criterion' => 'Stil de joc', 'match' => 'partial', 'points' => 15];
-                } else {
-                    $matchDetails[] = ['criterion' => 'Stil de joc', 'match' => 'none', 'points' => 0];
-                }
-            }
-
-            // 2. Nivel de joc (pondere: 20 puncte)
-            if ($request->playing_level) {
-                $maxScore += 20;
-                $levels = ['beginner' => 1, 'intermediate' => 2, 'advanced' => 3, 'professional' => 4];
-                $requestedLevel = $levels[$request->playing_level] ?? 2;
-                $productLevel = $levels[$product->playing_level] ?? 2;
-                $diff = abs($requestedLevel - $productLevel);
-
-                if ($diff === 0) {
-                    $score += 20;
-                    $matchDetails[] = ['criterion' => 'Nivel', 'match' => 'perfect', 'points' => 20];
-                } elseif ($diff === 1) {
-                    $score += 12;
-                    $matchDetails[] = ['criterion' => 'Nivel', 'match' => 'partial', 'points' => 12];
-                } else {
-                    $matchDetails[] = ['criterion' => 'Nivel', 'match' => 'none', 'points' => 0];
-                }
-            }
-
-            // 3. Formă (pondere: 15 puncte)
-            if ($request->shape) {
-                $maxScore += 15;
-                if ($product->shape === $request->shape) {
-                    $score += 15;
-                    $matchDetails[] = ['criterion' => 'Formă', 'match' => 'perfect', 'points' => 15];
-                } elseif (
-                    ($request->shape === 'round' && $product->shape === 'teardrop') ||
-                    ($request->shape === 'teardrop' && in_array($product->shape, ['round', 'diamond'])) ||
-                    ($request->shape === 'diamond' && $product->shape === 'teardrop')
-                ) {
-                    $score += 8;
-                    $matchDetails[] = ['criterion' => 'Formă', 'match' => 'partial', 'points' => 8];
-                } else {
-                    $matchDetails[] = ['criterion' => 'Formă', 'match' => 'none', 'points' => 0];
-                }
-            }
-
-            // 4. Balans (pondere: 15 puncte)
-            if ($request->balance) {
-                $maxScore += 15;
-                if ($product->balance === $request->balance) {
-                    $score += 15;
-                    $matchDetails[] = ['criterion' => 'Balans', 'match' => 'perfect', 'points' => 15];
-                } elseif ($product->balance === 'medium' || $request->balance === 'medium') {
-                    $score += 8;
-                    $matchDetails[] = ['criterion' => 'Balans', 'match' => 'partial', 'points' => 8];
-                } else {
-                    $matchDetails[] = ['criterion' => 'Balans', 'match' => 'none', 'points' => 0];
-                }
-            }
-
-            // 5. Duritate spumă (pondere: 20 puncte)
-            if ($request->core_hardness) {
-                $maxScore += 20;
-                if ($product->core_hardness === $request->core_hardness) {
-                    $score += 20;
-                    $matchDetails[] = ['criterion' => 'Spumă', 'match' => 'perfect', 'points' => 20];
-                } elseif ($product->core_hardness === 'medium' || $request->core_hardness === 'medium') {
-                    $score += 10;
-                    $matchDetails[] = ['criterion' => 'Spumă', 'match' => 'partial', 'points' => 10];
-                } else {
-                    $matchDetails[] = ['criterion' => 'Spumă', 'match' => 'none', 'points' => 0];
-                }
-            }
-
-            $percentage = $maxScore > 0 ? round(($score / $maxScore) * 100) : 0;
-
-            return [
-                'product' => $product,
-                'score' => $score,
-                'max_score' => $maxScore,
-                'match_percentage' => $percentage,
-                'match_details' => $matchDetails,
-            ];
+            return $this->scoreProduct($product, $request);
         });
 
-        // Sortăm descrescător după procentaj, apoi după scor absolut
+        // Sortăm descrescător după scor, apoi după procentaj
         $sorted = $scoredProducts
-            ->sortByDesc('match_percentage')
             ->sortByDesc('score')
+            ->sortByDesc('match_percentage')
             ->values()
             ->take(6); // Returnăm max 6 recomandări
 
+        // === Bonus: Recomandarea specialistilor (racheta premium peste buget) ===
+        $bonusRecommendation = null;
+        $budgetMax = $request->budget_max ? floatval($request->budget_max) : null;
+
+        if ($budgetMax && $budgetMax < 99999) {
+            $bonusQuery = Product::with('brand', 'category')
+                ->active()
+                ->whereNotNull('playing_style')
+                ->where('stock', '>', 0)
+                ->where('price', '>', $budgetMax);
+
+            if ($request->product_type) {
+                $bonusQuery->where('type', $request->product_type);
+            }
+            if ($request->brand_id) {
+                $bonusQuery->where('brand_id', $request->brand_id);
+            }
+
+            $bonusProducts = $bonusQuery->get();
+
+            if ($bonusProducts->isNotEmpty()) {
+                $scoredBonus = $bonusProducts->map(function ($product) use ($request) {
+                    return $this->scoreProduct($product, $request);
+                });
+
+                // Colectam ID-urile din lista principala
+                $mainIds = $sorted->map(fn($item) => $item['product']->id)->toArray();
+
+                // Alegem cea mai bună rachetă premium (minim 30% potrivire, nu e deja in lista)
+                $bestBonus = $scoredBonus
+                    ->filter(fn($item) => $item['match_percentage'] >= 30)
+                    ->filter(fn($item) => !in_array($item['product']->id, $mainIds))
+                    ->sortByDesc('score')
+                    ->sortByDesc('match_percentage')
+                    ->first();
+
+                if ($bestBonus) {
+                    $bonusRecommendation = $bestBonus;
+                }
+            }
+        }
+
         // Generăm un mesaj sumar
-        $topMatch = $sorted->first();
         $summary = $this->generateSummary($request, $sorted);
 
         return response()->json([
             'recommendations' => $sorted,
             'total_found' => $scoredProducts->count(),
             'summary' => $summary,
+            'bonus_recommendation' => $bonusRecommendation,
         ]);
+    }
+
+    /**
+     * Calculează scorul de potrivire pentru un produs
+     */
+    private function scoreProduct(Product $product, Request $request): array
+    {
+        $score = 0;
+        $maxScore = 0;
+        $matchDetails = [];
+
+        // 1. Stil de joc (pondere: 30 puncte)
+        if ($request->playing_style) {
+            $maxScore += 30;
+            if ($product->playing_style === $request->playing_style) {
+                $score += 30;
+                $matchDetails[] = ['criterion' => 'Stil de joc', 'match' => 'perfect', 'points' => 30];
+            } elseif ($product->playing_style === 'allround' || $request->playing_style === 'allround') {
+                $score += 15;
+                $matchDetails[] = ['criterion' => 'Stil de joc', 'match' => 'partial', 'points' => 15];
+            } else {
+                $matchDetails[] = ['criterion' => 'Stil de joc', 'match' => 'none', 'points' => 0];
+            }
+        }
+
+        // 2. Nivel de joc (pondere: 20 puncte)
+        if ($request->playing_level) {
+            $maxScore += 20;
+            $levels = ['beginner' => 1, 'intermediate' => 2, 'advanced' => 3, 'professional' => 4];
+            $requestedLevel = $levels[$request->playing_level] ?? 2;
+            $productLevel = $levels[$product->playing_level] ?? 2;
+            $diff = abs($requestedLevel - $productLevel);
+
+            if ($diff === 0) {
+                $score += 20;
+                $matchDetails[] = ['criterion' => 'Nivel', 'match' => 'perfect', 'points' => 20];
+            } elseif ($diff === 1) {
+                $score += 12;
+                $matchDetails[] = ['criterion' => 'Nivel', 'match' => 'partial', 'points' => 12];
+            } else {
+                $matchDetails[] = ['criterion' => 'Nivel', 'match' => 'none', 'points' => 0];
+            }
+        }
+
+        // 3. Formă (pondere: 15 puncte)
+        if ($request->shape) {
+            $maxScore += 15;
+            if ($product->shape === $request->shape) {
+                $score += 15;
+                $matchDetails[] = ['criterion' => 'Formă', 'match' => 'perfect', 'points' => 15];
+            } elseif (
+                ($request->shape === 'round' && $product->shape === 'teardrop') ||
+                ($request->shape === 'teardrop' && in_array($product->shape, ['round', 'diamond'])) ||
+                ($request->shape === 'diamond' && $product->shape === 'teardrop')
+            ) {
+                $score += 8;
+                $matchDetails[] = ['criterion' => 'Formă', 'match' => 'partial', 'points' => 8];
+            } else {
+                $matchDetails[] = ['criterion' => 'Formă', 'match' => 'none', 'points' => 0];
+            }
+        }
+
+        // 4. Balans (pondere: 15 puncte)
+        if ($request->balance) {
+            $maxScore += 15;
+            if ($product->balance === $request->balance) {
+                $score += 15;
+                $matchDetails[] = ['criterion' => 'Balans', 'match' => 'perfect', 'points' => 15];
+            } elseif ($product->balance === 'medium' || $request->balance === 'medium') {
+                $score += 8;
+                $matchDetails[] = ['criterion' => 'Balans', 'match' => 'partial', 'points' => 8];
+            } else {
+                $matchDetails[] = ['criterion' => 'Balans', 'match' => 'none', 'points' => 0];
+            }
+        }
+
+        // 5. Duritate spumă (pondere: 20 puncte)
+        if ($request->core_hardness) {
+            $maxScore += 20;
+            if ($product->core_hardness === $request->core_hardness) {
+                $score += 20;
+                $matchDetails[] = ['criterion' => 'Spumă', 'match' => 'perfect', 'points' => 20];
+            } elseif ($product->core_hardness === 'medium' || $request->core_hardness === 'medium') {
+                $score += 10;
+                $matchDetails[] = ['criterion' => 'Spumă', 'match' => 'partial', 'points' => 10];
+            } else {
+                $matchDetails[] = ['criterion' => 'Spumă', 'match' => 'none', 'points' => 0];
+            }
+        }
+
+        $percentage = $maxScore > 0 ? round(($score / $maxScore) * 100) : 0;
+
+        return [
+            'product' => $product,
+            'score' => $score,
+            'max_score' => $maxScore,
+            'match_percentage' => $percentage,
+            'match_details' => $matchDetails,
+        ];
     }
 
     /**

@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\BuybackStatusChangedMail;
+use App\Mail\BuybackSubmittedMail;
 use App\Models\BuybackRequest;
 use App\Models\EvaluationOption;
 use App\Models\PadelRacket;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class BuybackController extends Controller
 {
@@ -67,10 +72,55 @@ class BuybackController extends Controller
             ]);
         }
 
+        // Trimitem email de confirmare cerere
+        $buybackRequest->load(['user', 'padelRacket.brand']);
+        if ($buybackRequest->user?->email) {
+            $this->safeMail($buybackRequest->user->email, new BuybackSubmittedMail($buybackRequest));
+        }
+
         return response()->json(
             $buybackRequest->load(['padelRacket.brand', 'selectedOptions.criterion']),
             201
         );
+    }
+
+    /**
+     * Genereaza si descarca PDF-ul chitantei buyback.
+     * Acces: user-ul propriu sau admin.
+     */
+    public function downloadReceipt(Request $request, BuybackRequest $buybackRequest)
+    {
+        // Verificare acces
+        if ($buybackRequest->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
+            return response()->json(['message' => 'Nu aveti acces la aceasta cerere.'], 403);
+        }
+
+        $buybackRequest->load(['user', 'padelRacket.brand', 'selectedOptions.criterion']);
+
+        $requestNumber = 'BB-' . $buybackRequest->created_at->format('Ymd') . '-' . str_pad($buybackRequest->id, 4, '0', STR_PAD_LEFT);
+
+        $pdf = Pdf::loadView('pdfs.buyback-receipt', [
+            'request' => $buybackRequest,
+            'documentTitle' => "Cerere buy-back {$requestNumber}",
+        ])->setPaper('a4');
+
+        $filename = "buyback-{$requestNumber}.pdf";
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Helper: trimite email cu try/catch (non-blocking)
+     */
+    private function safeMail(string $to, $mailable): void
+    {
+        try {
+            Mail::to($to)->send($mailable);
+        } catch (\Exception $e) {
+            Log::warning('Email send failed: ' . $e->getMessage(), [
+                'to' => $to,
+                'mailable' => get_class($mailable),
+            ]);
+        }
     }
 
     // Auth: utilizatorul își vede cererile
@@ -114,7 +164,19 @@ class BuybackController extends Controller
             'admin_notes' => 'nullable|string',
         ]);
 
+        $previousStatus = $buybackRequest->status;
         $buybackRequest->update($validated);
+
+        // Trimitem email daca s-a schimbat status-ul
+        if ($validated['status'] !== $previousStatus) {
+            $buybackRequest->load('user');
+            if ($buybackRequest->user?->email) {
+                $this->safeMail(
+                    $buybackRequest->user->email,
+                    new BuybackStatusChangedMail($buybackRequest->fresh(), $previousStatus)
+                );
+            }
+        }
 
         return response()->json(
             $buybackRequest->load(['user', 'padelRacket.brand', 'selectedOptions.criterion'])

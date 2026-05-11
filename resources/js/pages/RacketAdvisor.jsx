@@ -251,7 +251,7 @@ export default function RacketAdvisor() {
                         {/* Results */}
                         {currentStepData?.type === 'results' && recommendations && (
                             <div className="space-y-3" style={{ animation: 'slide-up 0.4s ease-out' }}>
-                                {recommendations.recommendations.length === 0 ? (
+                                {recommendations.recommendations.length === 0 && !recommendations.bonus_recommendation ? (
                                     <div className="bg-white border border-gray-100 rounded-2xl p-8 text-center">
                                         <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
                                             <svg className="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -261,9 +261,32 @@ export default function RacketAdvisor() {
                                         <p className="text-gray-500">Nu am gasit rachete care sa corespunda tuturor criteriilor.</p>
                                     </div>
                                 ) : (
-                                    recommendations.recommendations.map((rec, i) => (
-                                        <RecommendationCard key={rec.product.id} rec={rec} rank={i + 1} />
-                                    ))
+                                    <>
+                                        {/* Bonus: Recomandarea specialistilor - DEASUPRA celorlalte */}
+                                        {recommendations.bonus_recommendation && (
+                                            <div style={{ animation: 'slide-up 0.3s ease-out' }}>
+                                                <div className="flex items-center gap-2 mb-3">
+                                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
+                                                    <span className="text-xs font-bold uppercase tracking-widest text-amber-500 whitespace-nowrap flex items-center gap-1.5">
+                                                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                                                        </svg>
+                                                        Recomandarea Specialistilor
+                                                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                                                        </svg>
+                                                    </span>
+                                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
+                                                </div>
+                                                <RecommendationCard rec={recommendations.bonus_recommendation} rank="bonus" />
+                                            </div>
+                                        )}
+
+                                        {/* Restul recomandarilor */}
+                                        {recommendations.recommendations.map((rec, i) => (
+                                            <RecommendationCard key={rec.product.id} rec={rec} rank={i + 1} />
+                                        ))}
+                                    </>
                                 )}
 
                                 <div className="flex justify-center pt-3">
@@ -287,21 +310,38 @@ export default function RacketAdvisor() {
 function RecommendationCard({ rec, rank }) {
     const product = rec.product;
     const percentage = rec.match_percentage;
+    const isBonus = rank === 'bonus';
 
-    const matchColor = percentage >= 80 ? 'text-green-500 bg-green-50 border-green-200'
+    const matchColor = isBonus ? 'text-amber-600 bg-amber-50 border-amber-300'
+        : percentage >= 80 ? 'text-green-500 bg-green-50 border-green-200'
         : percentage >= 60 ? 'text-yellow-600 bg-yellow-50 border-yellow-200'
         : 'text-gray-500 bg-gray-50 border-gray-200';
 
-    const barColor = percentage >= 80 ? 'from-green-400 to-green-500'
+    const barColor = isBonus ? 'from-amber-400 to-yellow-400'
+        : percentage >= 80 ? 'from-green-400 to-green-500'
         : percentage >= 60 ? 'from-yellow-400 to-yellow-500'
         : 'from-gray-300 to-gray-400';
 
     return (
-        <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden hover:shadow-lg transition-all">
+        <div className={`rounded-2xl overflow-hidden hover:shadow-lg transition-all ${
+            isBonus
+                ? 'bg-gradient-to-br from-amber-50 via-white to-amber-50 border-2 border-amber-300/60 relative'
+                : 'bg-white border border-gray-100'
+        }`}>
+            {/* Accent bar premium */}
+            {isBonus && <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400" />}
+
             <div className="p-5">
                 <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3">
-                        {rank <= 3 && (
+                        {/* Stea pentru bonus, cifra pentru restul */}
+                        {isBonus ? (
+                            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-400/20">
+                                <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                                </svg>
+                            </div>
+                        ) : rank <= 3 ? (
                             <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold ${
                                 rank === 1 ? 'bg-gradient-to-br from-yellow-400 to-yellow-500 text-yellow-900 shadow-lg shadow-yellow-400/20' :
                                 rank === 2 ? 'bg-gradient-to-br from-gray-300 to-gray-400 text-gray-700' :
@@ -309,10 +349,10 @@ function RecommendationCard({ rec, rank }) {
                             }`}>
                                 {rank}
                             </div>
-                        )}
+                        ) : null}
                         <div>
-                            <p className="text-[11px] text-gray-400 font-medium uppercase tracking-wider">
-                                {product.brand?.name}
+                            <p className={`text-[11px] font-medium uppercase tracking-wider ${isBonus ? 'text-amber-600 font-semibold' : 'text-gray-400'}`}>
+                                {product.brand?.name}{isBonus ? ' — Premium Pick' : ''}
                             </p>
                             <h3 className="font-['Oswald'] text-lg font-semibold uppercase">
                                 {product.name}
@@ -325,9 +365,18 @@ function RecommendationCard({ rec, rank }) {
                 </div>
 
                 {/* Match bar */}
-                <div className="w-full bg-gray-100 rounded-full h-2 mb-4">
+                <div className={`w-full rounded-full h-2 mb-4 ${isBonus ? 'bg-amber-100' : 'bg-gray-100'}`}>
                     <div className={`h-2 rounded-full bg-gradient-to-r ${barColor} transition-all`} style={{ width: `${percentage}%` }} />
                 </div>
+
+                {/* Upsell message doar pentru bonus */}
+                {isBonus && (
+                    <div className="bg-amber-50 border border-amber-200/60 rounded-xl px-4 py-2.5 mb-4">
+                        <p className="text-xs text-amber-700 leading-relaxed">
+                            <span className="font-semibold">Investitie premium:</span> Aceasta racheta depaseste bugetul tau, dar se potriveste excelent stilului tau de joc. O alegere de top pentru performanta superioara.
+                        </p>
+                    </div>
+                )}
 
                 {/* Specs grid */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
@@ -363,7 +412,7 @@ function RecommendationCard({ rec, rank }) {
                 )}
 
                 {/* Price and CTA */}
-                <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+                <div className={`flex items-center justify-between pt-4 border-t ${isBonus ? 'border-amber-200/60' : 'border-gray-100'}`}>
                     <div>
                         <span className="font-['Oswald'] text-2xl font-bold text-[#1a2332]">{product.price}</span>
                         <span className="text-sm text-gray-400 ml-1">RON</span>
@@ -382,7 +431,11 @@ function RecommendationCard({ rec, rank }) {
                     </div>
                     <Link
                         to={`/products/${product.slug}`}
-                        className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold uppercase tracking-wider transition-all shadow-sm shadow-green-500/20"
+                        className={`px-5 py-2.5 rounded-xl text-sm font-semibold uppercase tracking-wider transition-all shadow-sm text-white ${
+                            isBonus
+                                ? 'bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 shadow-amber-500/20'
+                                : 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 shadow-green-500/20'
+                        }`}
                     >
                         Vezi detalii
                     </Link>

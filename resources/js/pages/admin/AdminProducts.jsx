@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
+import toast from 'react-hot-toast';
 import api from '../../api';
 
 export default function AdminProducts() {
@@ -95,16 +96,22 @@ export default function AdminProducts() {
             }
             resetForm();
             loadProducts();
+            toast.success(editing ? 'Produs actualizat' : 'Produs adaugat');
         } catch (err) {
             const msg = err.response?.data?.message || 'Eroare la salvare.';
-            alert(msg);
+            toast.error(msg);
         }
     };
 
     const handleDelete = async (id) => {
         if (!confirm('Sigur vrei sa stergi acest produs?')) return;
-        await api.delete(`/admin/products/${id}`);
-        loadProducts();
+        try {
+            await api.delete(`/admin/products/${id}`);
+            loadProducts();
+            toast.success('Produs sters');
+        } catch {
+            toast.error('Eroare la stergere');
+        }
     };
 
     return (

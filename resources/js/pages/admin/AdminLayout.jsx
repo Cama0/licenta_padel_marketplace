@@ -2,12 +2,14 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 
 const navItems = [
     { to: '/admin', label: 'Dashboard', exact: true },
+    { to: '/admin/orders', label: 'Comenzi' },
     { to: '/admin/products', label: 'Produse' },
     { to: '/admin/brands', label: 'Branduri' },
     { to: '/admin/categories', label: 'Categorii' },
     { to: '/admin/padel-rackets', label: 'Rachete Buyback' },
     { to: '/admin/evaluation', label: 'Criterii Evaluare' },
     { to: '/admin/buyback-requests', label: 'Cereri Buyback' },
+    { to: '/admin/reviews', label: 'Recenzii' },
 ];
 
 export default function AdminLayout() {

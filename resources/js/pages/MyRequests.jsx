@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
+import { downloadPdf } from '../utils/downloadPdf';
 
 const statusLabels = {
     pending: { text: 'In asteptare', color: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
@@ -73,7 +74,17 @@ export default function MyRequests() {
                                         </span>
                                     </div>
 
-                                    <div className="font-['Oswald'] text-2xl font-bold text-green-600">{req.offered_price} RON</div>
+                                    <div className="flex items-center justify-between gap-3">
+                                        <div className="font-['Oswald'] text-2xl font-bold text-green-600">{req.offered_price} RON</div>
+                                        <button
+                                            onClick={() => downloadPdf(`/buyback/requests/${req.id}/receipt`, `buyback-${req.id}.pdf`)}
+                                            className="text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition flex items-center gap-1.5"
+                                            title="Descarca chitanta PDF"
+                                        >
+                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                            PDF
+                                        </button>
+                                    </div>
 
                                     {req.selected_options?.length > 0 && (
                                         <div className="mt-4 pt-4 border-t border-gray-100">

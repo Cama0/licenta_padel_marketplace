@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import api from '../api';
 
@@ -64,7 +65,7 @@ export default function Buyback() {
             });
             setPriceResult(res.data);
             handleStepChange(3);
-        } catch { alert('Eroare la calculul pretului.'); }
+        } catch { toast.error('Eroare la calculul pretului. Te rog incearca din nou.'); }
         finally { setLoading(false); }
     };
 
@@ -77,7 +78,8 @@ export default function Buyback() {
                 selected_option_ids: Object.values(selectedOptions),
             });
             setSubmitted(true);
-        } catch { alert('Eroare la trimiterea cererii.'); }
+            toast.success('Cererea ta a fost trimisa cu succes!');
+        } catch { toast.error('Eroare la trimiterea cererii.'); }
         finally { setSubmitting(false); }
     };
 
